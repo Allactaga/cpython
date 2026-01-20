@@ -1,0 +1,2 @@
+UNBOUND items in cross-interpreter queues and channels are compared using
+structural equality instead of identity check.

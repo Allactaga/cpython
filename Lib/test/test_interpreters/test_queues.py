@@ -12,7 +12,7 @@ from concurrent.interpreters import _queues as queues, _crossinterp
 from .utils import _run_output, TestBase as _TestBase
 
 HUGE_TIMEOUT = 3600
-REPLACE = _crossinterp._UNBOUND_CONSTANT_TO_FLAG[_crossinterp.UNBOUND]
+REPLACE, = _crossinterp.serialize_unbound(_crossinterp.UNBOUND)
 
 
 def get_num_queues():
@@ -40,6 +40,17 @@ class LowLevelTests(TestBase):
     def test_highlevel_reloaded(self):
         # See gh-115490 (https://github.com/python/cpython/issues/115490).
         importlib.reload(queues)
+
+    def test_unbound_survives_reload(self):
+        unbound = queues.UNBOUND
+        importlib.reload(queues)
+        self.assertTrue(queues.UNBOUND.same(unbound))
+
+    def test_unbound_survives_full_reload(self):
+        unbound = queues.UNBOUND
+        importlib.reload(_crossinterp)
+        importlib.reload(queues)
+        self.assertTrue(queues.UNBOUND.same(unbound))
 
     def test_create_destroy(self):
         qid = _queues.create(2, REPLACE, -1)
@@ -439,7 +450,7 @@ class TestQueueOps(TestBase):
         def common(queue, unbound=None, presize=0):
             if not unbound:
                 extraargs = ''
-            elif unbound is queues.UNBOUND:
+            elif queues.UNBOUND.same(unbound):
                 extraargs = ', unbounditems=queues.UNBOUND'
             elif unbound is queues.UNBOUND_ERROR:
                 extraargs = ', unbounditems=queues.UNBOUND_ERROR'
@@ -471,7 +482,7 @@ class TestQueueOps(TestBase):
             interp = common(queue)
             del interp
             obj1 = queue.get()
-            self.assertIs(obj1, queues.UNBOUND)
+            self.assertTrue(queues.UNBOUND.same(obj1))
             self.assertEqual(queue.qsize(), 0)
             with self.assertRaises(queues.QueueEmpty):
                 queue.get_nowait()
@@ -481,7 +492,7 @@ class TestQueueOps(TestBase):
             interp = common(queue, queues.UNBOUND)
             del interp
             obj1 = queue.get()
-            self.assertIs(obj1, queues.UNBOUND)
+            self.assertTrue(queues.UNBOUND.same(obj1))
             self.assertEqual(queue.qsize(), 0)
             with self.assertRaises(queues.QueueEmpty):
                 queue.get_nowait()
@@ -542,7 +553,7 @@ class TestQueueOps(TestBase):
         self.assertEqual(queue.qsize(), 4)
 
         obj1 = queue.get()
-        self.assertIs(obj1, queues.UNBOUND)
+        self.assertTrue(queues.UNBOUND.same(obj1))
         self.assertEqual(queue.qsize(), 3)
 
         with self.assertRaises(queues.ItemInterpreterDestroyed):
@@ -550,11 +561,11 @@ class TestQueueOps(TestBase):
         self.assertEqual(queue.qsize(), 2)
 
         obj2 = queue.get()
-        self.assertIs(obj2, queues.UNBOUND)
+        self.assertTrue(queues.UNBOUND.same(obj2))
         self.assertEqual(queue.qsize(), 1)
 
         obj3 = queue.get()
-        self.assertIs(obj3, queues.UNBOUND)
+        self.assertTrue(queues.UNBOUND.same(obj3))
         self.assertEqual(queue.qsize(), 0)
 
     def test_put_cleared_with_subinterpreter_multiple(self):
@@ -611,7 +622,7 @@ class TestQueueOps(TestBase):
         # obj5 was removed
 
         obj6 = queue.get()
-        self.assertIs(obj6, queues.UNBOUND)
+        self.assertTrue(queues.UNBOUND.same(obj6))
         self.assertEqual(queue.qsize(), 5)
 
         obj7 = queue.get()
@@ -629,13 +640,13 @@ class TestQueueOps(TestBase):
         # obj2 was removed
 
         obj8 = queue.get()
-        self.assertIs(obj8, queues.UNBOUND)
+        self.assertTrue(queues.UNBOUND.same(obj8))
         self.assertEqual(queue.qsize(), 1)
 
         # obj9 was removed
 
         obj10 = queue.get()
-        self.assertIs(obj10, queues.UNBOUND)
+        self.assertTrue(queues.UNBOUND.same(obj10))
         self.assertEqual(queue.qsize(), 0)
 
     def test_put_get_different_threads(self):

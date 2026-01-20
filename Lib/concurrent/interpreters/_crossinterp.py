@@ -68,6 +68,23 @@ class UnboundItem:
         return f'{self._MODULE}.{self._NAME}'
 #        return f'interpreters._queues.UNBOUND'
 
+    @classmethod
+    def same(cls, unbound):
+        """ Check if an unbound item matches the class based on module and name.
+
+        Is used to accurately match objects despite module reloads. When a module is reloaded,
+        top-level variables are reassigned to new objects, causing identity checks (`is`) to fail
+        even if the logical item is the same.
+
+        Note:
+            Be careful to only use this method on the singletons, as unbound objects can happen to be
+            UNBOUND_ERROR or UNBOUND_REMOVE and will lack this method.
+        """
+        try:
+            return cls._MODULE == unbound._MODULE and cls._NAME == unbound._NAME
+        except AttributeError:
+            return False
+
 
 UNBOUND = object.__new__(UnboundItem)
 UNBOUND_ERROR = object()
@@ -87,7 +104,9 @@ def serialize_unbound(unbound):
     try:
         flag = _UNBOUND_CONSTANT_TO_FLAG[op]
     except KeyError:
-        raise NotImplementedError(f'unsupported unbound replacement op {op!r}')
+        if not UNBOUND.same(op):
+            raise NotImplementedError(f'unsupported unbound replacement op {op!r}')
+        flag = _UNBOUND_CONSTANT_TO_FLAG[UNBOUND]
     return flag,
 
 

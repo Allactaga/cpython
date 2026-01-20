@@ -50,14 +50,14 @@ UNBOUND = _crossinterp.UnboundItem.singleton('queue', __name__)
 
 
 def _serialize_unbound(unbound):
-    if unbound is UNBOUND:
+    if UNBOUND.same(unbound):
         unbound = _crossinterp.UNBOUND
     return _crossinterp.serialize_unbound(unbound)
 
 
 def _resolve_unbound(flag):
     resolved = _crossinterp.resolve_unbound(flag, ItemInterpreterDestroyed)
-    if resolved is _crossinterp.UNBOUND:
+    if _crossinterp.UNBOUND.same(resolved):
         resolved = UNBOUND
     return resolved
 

@@ -9,6 +9,7 @@ from test.support import import_helper
 # Raise SkipTest if subinterpreters not supported.
 _channels = import_helper.import_module('_interpchannels')
 from concurrent import interpreters
+from concurrent.interpreters import _crossinterp
 from test.support import channels
 from .utils import _run_output, TestBase
 
@@ -29,6 +30,17 @@ class LowLevelTests(TestBase):
     def test_highlevel_reloaded(self):
         # See gh-115490 (https://github.com/python/cpython/issues/115490).
         importlib.reload(channels)
+
+    def test_unbound_survives_reload(self):
+        unbound = channels.UNBOUND
+        importlib.reload(channels)
+        self.assertTrue(channels.UNBOUND.same(unbound))
+
+    def test_unbound_survives_full_reload(self):
+        unbound = channels.UNBOUND
+        importlib.reload(_crossinterp)
+        importlib.reload(channels)
+        self.assertTrue(channels.UNBOUND.same(unbound))
 
 
 class TestChannels(TestBase):
@@ -380,7 +392,7 @@ class TestSendRecv(TestBase):
         def common(rch, sch, unbound=None, presize=0):
             if not unbound:
                 extraargs = ''
-            elif unbound is channels.UNBOUND:
+            elif channels.UNBOUND.same(unbound):
                 extraargs = ', unbounditems=channels.UNBOUND'
             elif unbound is channels.UNBOUND_ERROR:
                 extraargs = ', unbounditems=channels.UNBOUND_ERROR'
@@ -420,7 +432,7 @@ class TestSendRecv(TestBase):
             self.assertEqual(_channels.get_count(rch.id), 1)
             obj1 = rch.recv()
             self.assertEqual(_channels.get_count(rch.id), 0)
-            self.assertIs(obj1, channels.UNBOUND)
+            self.assertTrue(channels.UNBOUND.same(obj1))
             self.assertEqual(_channels.get_count(rch.id), 0)
             with self.assertRaises(channels.ChannelEmptyError):
                 rch.recv_nowait()
@@ -431,7 +443,7 @@ class TestSendRecv(TestBase):
             del interp
             self.assertEqual(_channels.get_count(rch.id), 1)
             obj1 = rch.recv()
-            self.assertIs(obj1, channels.UNBOUND)
+            self.assertTrue(channels.UNBOUND.same(obj1))
             self.assertEqual(_channels.get_count(rch.id), 0)
             with self.assertRaises(channels.ChannelEmptyError):
                 rch.recv_nowait()
@@ -500,7 +512,7 @@ class TestSendRecv(TestBase):
         self.assertEqual(_channels.get_count(rch.id), 4)
 
         obj1 = rch.recv()
-        self.assertIs(obj1, channels.UNBOUND)
+        self.assertTrue(channels.UNBOUND.same(obj1))
         self.assertEqual(_channels.get_count(rch.id), 3)
 
         with self.assertRaises(channels.ItemInterpreterDestroyed):
@@ -508,11 +520,11 @@ class TestSendRecv(TestBase):
         self.assertEqual(_channels.get_count(rch.id), 2)
 
         obj2 = rch.recv()
-        self.assertIs(obj2, channels.UNBOUND)
+        self.assertTrue(channels.UNBOUND.same(obj2))
         self.assertEqual(_channels.get_count(rch.id), 1)
 
         obj3 = rch.recv()
-        self.assertIs(obj3, channels.UNBOUND)
+        self.assertTrue(channels.UNBOUND.same(obj3))
         self.assertEqual(_channels.get_count(rch.id), 0)
 
     def test_send_cleared_with_subinterpreter_multiple(self):
@@ -571,7 +583,7 @@ class TestSendRecv(TestBase):
         # obj5 was removed
 
         obj6 = rch.recv()
-        self.assertIs(obj6, channels.UNBOUND)
+        self.assertTrue(channels.UNBOUND.same(obj6))
         self.assertEqual(_channels.get_count(rch.id), 5)
 
         obj7 = rch.recv()
@@ -589,13 +601,13 @@ class TestSendRecv(TestBase):
         # obj2 was removed
 
         obj8 = rch.recv()
-        self.assertIs(obj8, channels.UNBOUND)
+        self.assertTrue(channels.UNBOUND.same(obj8))
         self.assertEqual(_channels.get_count(rch.id), 1)
 
         # obj9 was removed
 
         obj10 = rch.recv()
-        self.assertIs(obj10, channels.UNBOUND)
+        self.assertTrue(channels.UNBOUND.same(obj10))
         self.assertEqual(_channels.get_count(rch.id), 0)
 
 
