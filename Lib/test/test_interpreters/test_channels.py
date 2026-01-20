@@ -9,6 +9,7 @@ from test.support import import_helper
 # Raise SkipTest if subinterpreters not supported.
 _channels = import_helper.import_module('_interpchannels')
 from concurrent import interpreters
+from concurrent.interpreters import _crossinterp
 from test.support import channels
 from .utils import _run_output, TestBase
 
@@ -29,6 +30,19 @@ class LowLevelTests(TestBase):
     def test_highlevel_reloaded(self):
         # See gh-115490 (https://github.com/python/cpython/issues/115490).
         importlib.reload(channels)
+
+    def test_unbound_survives_reload(self):
+        unbound = channels.UNBOUND
+        importlib.reload(channels)
+        self.assertIs(unbound, channels.UNBOUND)
+
+    def test_unbound_survives_full_reload(self):
+        unbound = channels.UNBOUND
+        base_unbound = _crossinterp.UNBOUND
+        importlib.reload(_crossinterp)
+        importlib.reload(channels)
+        self.assertIs(unbound, channels.UNBOUND)
+        self.assertIs(base_unbound, _crossinterp.UNBOUND)
 
 
 class TestChannels(TestBase):

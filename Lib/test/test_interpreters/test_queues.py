@@ -41,6 +41,19 @@ class LowLevelTests(TestBase):
         # See gh-115490 (https://github.com/python/cpython/issues/115490).
         importlib.reload(queues)
 
+    def test_unbound_survives_reload(self):
+        unbound = queues.UNBOUND
+        importlib.reload(queues)
+        self.assertIs(unbound, queues.UNBOUND)
+
+    def test_unbound_survives_full_reload(self):
+        unbound = queues.UNBOUND
+        base_unbound = _crossinterp.UNBOUND
+        importlib.reload(_crossinterp)
+        importlib.reload(queues)
+        self.assertIs(unbound, queues.UNBOUND)
+        self.assertIs(base_unbound, _crossinterp.UNBOUND)
+
     def test_create_destroy(self):
         qid = _queues.create(2, REPLACE, -1)
         _queues.destroy(qid)

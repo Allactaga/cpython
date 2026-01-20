@@ -1,5 +1,20 @@
 """Common code between queues and channels."""
 
+import sys
+
+
+def _get_unreloadable_variable(name, module, default):
+    """ Pulls global variable's value from a previous definition of module.
+
+    In order to keep identity checks (`is`) working accross module reloads, we need to
+    keep variables assigned to exactly same objects.
+
+    Note:
+        This only works while logic in the default value object is simple and self-contained
+        and it does not depend on external data structures.
+    """
+    return sys.modules.get(module, {}).__dict__.get(name, default)
+
 
 class ItemInterpreterDestroyed(Exception):
     """Raised when trying to get an item whose interpreter was destroyed."""
@@ -40,6 +55,10 @@ class UnboundItem:
 
     @classonly
     def singleton(cls, kind, module, name='UNBOUND'):
+        return _get_unreloadable_variable(name, module, cls.__make_singleton(kind, module, name))
+
+    @classonly
+    def __make_singleton(cls, kind, module, name):
         doc = cls.__doc__
         if doc:
             doc = doc.replace(
@@ -69,7 +88,7 @@ class UnboundItem:
 #        return f'interpreters._queues.UNBOUND'
 
 
-UNBOUND = object.__new__(UnboundItem)
+UNBOUND = _get_unreloadable_variable('UNBOUND', __name__, object.__new__(UnboundItem))
 UNBOUND_ERROR = object()
 UNBOUND_REMOVE = object()
 
